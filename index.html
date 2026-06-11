@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工事写真（電子小黒板）</title>
+<style>
+  :root {
+    --board-green: #1a6b4a;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    background: #f1f5f9;
+    color: #1e293b;
+    padding-bottom: 90px;
+  }
+  header {
+    background: var(--board-green);
+    color: #fff;
+    padding: 14px 16px;
+    font-size: 18px;
+    font-weight: bold;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .section {
+    background: #fff;
+    margin: 12px;
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.08);
+  }
+  .section h2 {
+    font-size: 14px;
+    color: #64748b;
+    margin-bottom: 10px;
+  }
+  .field { margin-bottom: 10px; }
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: #475569;
+    margin-bottom: 3px;
+  }
+  .field input, .field textarea, .field select {
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 16px;
+    background: #fff;
+  }
+  .field textarea { resize: vertical; min-height: 50px; }
+  .row { display: flex; gap: 8px; }
+  .row .field { flex: 1; }
+  .opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opts label {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 13px; color: #475569;
+    background: #f8fafc; border: 1px solid #cbd5e1;
+    padding: 7px 10px; border-radius: 8px; cursor: pointer;
+  }
+  .opts input[type="radio"] { accent-color: var(--accent); }
+
+  /* 黒板プレビュー */
+  #boardPreviewWrap { overflow-x: auto; }
+  #boardPreview {
+    width: 100%;
+    max-width: 360px;
+    border: 4px solid #8a6d3b;
+    background: var(--board-green);
+    color: #fff;
+    font-size: 13px;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  #boardPreview td {
+    border: 1px solid rgba(255,255,255,.85);
+    padding: 5px 7px;
+    word-break: break-all;
+    vertical-align: top;
+  }
+  #boardPreview .lbl { width: 4.5em; white-space: nowrap; }
+
+  /* 撮影ボタン */
+  .shoot-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(255,255,255,.95);
+    border-top: 1px solid #e2e8f0;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    display: flex; gap: 10px;
+    z-index: 10;
+  }
+  .btn {
+    flex: 1;
+    padding: 14px;
+    border: none;
+    border-radius: 12px;
+    font-size: 17px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .btn-shoot { background: var(--accent); color: #fff; }
+  .btn-shoot:active { background: #1d4ed8; }
+  .btn-secondary { background: #e2e8f0; color: #334155; flex: 0 0 auto; padding: 14px 16px; font-size: 15px; }
+
+  /* 結果表示 */
+  #result { display: none; }
+  #result img {
+    width: 100%;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+  }
+  .result-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .result-actions .btn { font-size: 15px; padding: 12px; }
+  .btn-save { background: var(--board-green); color: #fff; }
+  .note { font-size: 11px; color: #94a3b8; margin-top: 8px; line-height: 1.5; }
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+
+<header>📷 工事写真（電子小黒板）</header>
+
+<div class="section">
+  <h2>黒板の内容</h2>
+  <div class="field">
+    <label>工事名</label>
+    <input id="f_koji" placeholder="例）○○線 道路改良工事">
+  </div>
+  <div class="row">
+    <div class="field">
+      <label>工種</label>
+      <input id="f_koshu" placeholder="例）舗装工">
+    </div>
+    <div class="field">
+      <label>種別・細別</label>
+      <input id="f_shubetsu" placeholder="例）表層工">
+    </div>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label>測点・場所</label>
+      <input id="f_basho" placeholder="例）No.5+10.0">
+    </div>
+    <div class="field">
+      <label>撮影日</label>
+      <input id="f_date" type="date">
+    </div>
+  </div>
+  <div class="field">
+    <label>内容・備考（複数行可）</label>
+    <textarea id="f_naiyo" placeholder="例）t=5cm 出来形確認&#10;設計値 5.0cm　実測値 5.2cm"></textarea>
+  </div>
+  <div class="row">
+    <div class="field">
+      <label>請負者（施工者）</label>
+      <input id="f_ukeoi" placeholder="例）（株）帝国設計事務所">
+    </div>
+    <div class="field">
+      <label>立会者</label>
+      <input id="f_tachiai" placeholder="任意">
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>黒板の設定</h2>
+  <div class="field">
+    <label>位置</label>
+    <div class="opts">
+      <label><input type="radio" name="pos" value="bl" checked>左下</label>
+      <label><input type="radio" name="pos" value="br">右下</label>
+      <label><input type="radio" name="pos" value="tl">左上</label>
+      <label><input type="radio" name="pos" value="tr">右上</label>
+    </div>
+  </div>
+  <div class="field">
+    <label>大きさ</label>
+    <div class="opts">
+      <label><input type="radio" name="size" value="0.28">小</label>
+      <label><input type="radio" name="size" value="0.36" checked>中</label>
+      <label><input type="radio" name="size" value="0.46">大</label>
+    </div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>黒板プレビュー</h2>
+  <div id="boardPreviewWrap">
+    <table id="boardPreview">
+      <tr><td class="lbl">工事名</td><td id="p_koji"></td></tr>
+      <tr><td class="lbl">工　種</td><td id="p_koshu"></td></tr>
+      <tr><td class="lbl">測　点</td><td id="p_basho"></td></tr>
+      <tr><td class="lbl">内　容</td><td id="p_naiyo"></td></tr>
+      <tr><td class="lbl">撮影日</td><td id="p_date"></td></tr>
+      <tr><td class="lbl">請負者</td><td id="p_ukeoi"></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="section" id="result">
+  <h2>合成結果</h2>
+  <img id="resultImg" alt="合成写真">
+  <div class="result-actions">
+    <button class="btn btn-save" id="btnSave">💾 保存</button>
+    <button class="btn btn-secondary" id="btnRetake">もう一度撮る</button>
+  </div>
+  <div class="note">
+    保存できない場合は、画像を長押しして「写真に保存」してください。
+  </div>
+</div>
+
+<div class="shoot-bar">
+  <button class="btn btn-secondary" id="btnPick">🖼 選択</button>
+  <button class="btn btn-shoot" id="btnShoot">📷 撮影する</button>
+</div>
+
+<input type="file" id="cameraInput" accept="image/*" capture="environment">
+<input type="file" id="pickInput" accept="image/*">
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const fields = ["f_koji","f_koshu","f_shubetsu","f_basho","f_date","f_naiyo","f_ukeoi","f_tachiai"];
+
+  // 今日の日付を初期値に
+  $("f_date").value = new Date().toLocaleDateString("sv-SE");
+
+  // 入力値の保存・復元
+  fields.forEach(id => {
+    const saved = localStorage.getItem("kp_" + id);
+    if (saved !== null && id !== "f_date") $(id).value = saved;
+    $(id).addEventListener("input", () => {
+      localStorage.setItem("kp_" + id, $(id).value);
+      updatePreview();
+    });
+  });
+
+  function fmtDate(v) {
+    if (!v) return "";
+    const d = new Date(v + "T00:00:00");
+    const wa = toWareki(d);
+    return `${wa}（${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日）`;
+  }
+  function toWareki(d) {
+    const y = d.getFullYear();
+    if (y >= 2019) {
+      const n = y - 2018;
+      return `令和${n === 1 ? "元" : n}年${d.getMonth()+1}月${d.getDate()}日`;
+    }
+    return "";
+  }
+
+  function boardLines() {
+    const v = id => $(id).value.trim();
+    const koshu = [v("f_koshu"), v("f_shubetsu")].filter(Boolean).join("　");
+    const ukeoi = v("f_ukeoi") + (v("f_tachiai") ? `　立会:${v("f_tachiai")}` : "");
+    return {
+      koji: v("f_koji"),
+      koshu: koshu,
+      basho: v("f_basho"),
+      naiyo: v("f_naiyo"),
+      date: fmtDate(v("f_date")),
+      ukeoi: ukeoi
+    };
+  }
+
+  function updatePreview() {
+    const b = boardLines();
+    $("p_koji").textContent = b.koji;
+    $("p_koshu").textContent = b.koshu;
+    $("p_basho").textContent = b.basho;
+    $("p_naiyo").textContent = b.naiyo;
+    $("p_date").textContent = b.date;
+    $("p_ukeoi").textContent = b.ukeoi;
+  }
+  updatePreview();
+
+  // ---------- 撮影・合成 ----------
+  $("btnShoot").addEventListener("click", () => $("cameraInput").click());
+  $("btnPick").addEventListener("click", () => $("pickInput").click());
+  $("cameraInput").addEventListener("change", e => handleFile(e.target));
+  $("pickInput").addEventListener("change", e => handleFile(e.target));
+
+  let resultBlob = null;
+  let resultName = "";
+
+  async function handleFile(input) {
+    const file = input.files && input.files[0];
+    input.value = "";
+    if (!file) return;
+    const img = await loadImage(file);
+    const canvas = compose(img);
+    canvas.toBlob(blob => {
+      resultBlob = blob;
+      const ts = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      resultName = `工事写真_${ts.getFullYear()}${pad(ts.getMonth()+1)}${pad(ts.getDate())}_${pad(ts.getHours())}${pad(ts.getMinutes())}${pad(ts.getSeconds())}.jpg`;
+      $("resultImg").src = URL.createObjectURL(blob);
+      $("result").style.display = "block";
+      $("result").scrollIntoView({ behavior: "smooth" });
+    }, "image/jpeg", 0.92);
+  }
+
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = reject;
+      img.src = url;
+    });
+  }
+
+  function compose(img) {
+    // EXIFの向きはブラウザが自動処理（最近のブラウザは image-orientation: from-image が既定）
+    const canvas = document.createElement("canvas");
+    const maxW = 2400; // 出力上限（容量対策）
+    const scale = Math.min(1, maxW / img.naturalWidth);
+    canvas.width = Math.round(img.naturalWidth * scale);
+    canvas.height = Math.round(img.naturalHeight * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    drawBoard(ctx, canvas.width, canvas.height);
+    return canvas;
+  }
+
+  function drawBoard(ctx, W, H) {
+    const b = boardLines();
+    const sizeRatio = parseFloat(document.querySelector('input[name="size"]:checked').value);
+    const pos = document.querySelector('input[name="pos"]:checked').value;
+
+    const bw = Math.round(W * sizeRatio);            // 黒板幅
+    const fs = Math.max(12, Math.round(bw / 19));    // 基準フォント
+    const pad = Math.round(fs * 0.45);
+    const lh = Math.round(fs * 1.45);                // 行高
+    const lblW = fs * 4.2;                           // ラベル列幅
+    const frame = Math.max(3, Math.round(bw * 0.014)); // 木枠
+
+    ctx.font = `${fs}px "Hiragino Sans","Yu Gothic","Meiryo",sans-serif`;
+
+    // 行データを作る（内容は折り返し）
+    const rows = [];
+    const addRow = (label, text, multiline) => {
+      if (!text) return;
+      const maxTextW = bw - lblW - pad * 2;
+      let lines = [];
+      const src = multiline ? text.split("\n") : [text];
+      src.forEach(s => lines.push(...wrapText(ctx, s, maxTextW)));
+      if (lines.length === 0) lines = [""];
+      rows.push({ label, lines });
+    };
+    addRow("工事名", b.koji, false);
+    addRow("工　種", b.koshu, false);
+    addRow("測　点", b.basho, false);
+    addRow("内　容", b.naiyo, true);
+    addRow("撮影日", b.date, false);
+    addRow("請負者", b.ukeoi, false);
+    if (rows.length === 0) return;
+
+    const bh = rows.reduce((s, r) => s + r.lines.length * lh + pad, 0) + pad;
+
+    // 位置
+    const m = Math.round(W * 0.015);
+    let x = pos.includes("l") ? m : W - bw - m;
+    let y = pos.includes("t") ? m : H - bh - m;
+
+    // 木枠 + 黒板
+    ctx.fillStyle = "#8a6d3b";
+    ctx.fillRect(x - frame, y - frame, bw + frame * 2, bh + frame * 2);
+    ctx.fillStyle = "rgba(20, 85, 60, 0.96)";
+    ctx.fillRect(x, y, bw, bh);
+
+    // 罫線と文字
+    ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.lineWidth = Math.max(1, fs / 14);
+    ctx.fillStyle = "#fff";
+    ctx.textBaseline = "top";
+
+    let cy = y;
+    rows.forEach((r, i) => {
+      const rowH = r.lines.length * lh + pad;
+      // 横罫線
+      if (i > 0) {
+        ctx.beginPath();
+        ctx.moveTo(x, cy);
+        ctx.lineTo(x + bw, cy);
+        ctx.stroke();
+      }
+      // 縦罫線（ラベル区切り）
+      ctx.beginPath();
+      ctx.moveTo(x + lblW, cy);
+      ctx.lineTo(x + lblW, cy + rowH);
+      ctx.stroke();
+      // ラベル
+      ctx.fillText(r.label, x + pad, cy + pad * 0.7);
+      // 本文
+      r.lines.forEach((line, j) => {
+        ctx.fillText(line, x + lblW + pad, cy + pad * 0.7 + j * lh);
+      });
+      cy += rowH;
+    });
+    // 外枠
+    ctx.strokeRect(x, y, bw, bh);
+  }
+
+  function wrapText(ctx, text, maxW) {
+    const lines = [];
+    let cur = "";
+    for (const ch of text) {
+      if (ctx.measureText(cur + ch).width > maxW && cur) {
+        lines.push(cur);
+        cur = ch;
+      } else {
+        cur += ch;
+      }
+    }
+    lines.push(cur);
+    return lines;
+  }
+
+  // ---------- 保存 ----------
+  $("btnSave").addEventListener("click", async () => {
+    if (!resultBlob) return;
+    const file = new File([resultBlob], resultName, { type: "image/jpeg" });
+    // スマホ：共有シート（「画像を保存」が選べる）
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (e) {
+        if (e.name === "AbortError") return; // ユーザーがキャンセル
+      }
+    }
+    // PC等：ダウンロード
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(resultBlob);
+    a.download = resultName;
+    a.click();
+  });
+
+  $("btnRetake").addEventListener("click", () => $("cameraInput").click());
+})();
+</script>
+</body>
+</html>
